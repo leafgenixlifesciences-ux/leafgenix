@@ -526,3 +526,42 @@ export async function sendMetaLeadEmail(input: MetaLeadEmailInput): Promise<void
     idempotencyKey: `meta-lead-admin/${input.metaLeadId}`,
   });
 }
+
+type WhatsAppChatEmailInput = {
+  name: string;
+  phone: string;
+  text: string;
+  adHeadline: string | null;
+  sentAt: string;
+  messageId: string;
+};
+
+/** One email when a new WhatsApp chat starts (later messages in the same 24 hours do not email). */
+export async function sendWhatsAppChatEmail(input: WhatsAppChatEmailInput): Promise<void> {
+  const digits = input.phone.replace(/\D/g, "");
+  const rows = [
+    `<strong>WhatsApp:</strong> ${escapeHtml(input.phone)}`,
+    input.adHeadline ? `<strong>From ad:</strong> ${escapeHtml(input.adHeadline)}` : null,
+    `<strong>Received:</strong> ${escapeHtml(new Date(input.sentAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }))}`,
+  ].filter(Boolean);
+
+  const html = shell(
+    `<h1 style="margin:0 0 10px;font-size:26px;color:#005c2d">New WhatsApp chat</h1>
+     <p style="margin:0 0 20px;color:#66756d">A customer messaged Leaf Genix on WhatsApp.</p>
+     <div style="padding:18px;border-radius:14px;background:#f4f7f2;line-height:1.9">
+       <div style="font-size:18px;font-weight:700;margin-bottom:6px">${escapeHtml(input.name)}</div>
+       ${rows.join("<br>")}
+       <div style="margin-top:10px;padding:12px 14px;border-radius:10px;background:#ffffff">${escapeHtml(input.text)}</div>
+     </div>
+     <p style="margin:22px 0 0"><a href="https://wa.me/${digits}" style="display:inline-block;padding:13px 20px;border-radius:999px;background:#005c2d;color:#ffffff;text-decoration:none;font-weight:700">Open chat on WhatsApp</a></p>
+     <p style="margin:18px 0 0;font-size:13px;color:#66756d">The whole chat is in the admin portal under Leads.</p>`,
+    `New WhatsApp chat from ${input.name}`,
+  );
+
+  await sendEmail({
+    to: adminEmail(),
+    subject: `New WhatsApp chat — ${input.name}`,
+    html,
+    idempotencyKey: `whatsapp-chat-admin/${input.messageId}`,
+  });
+}

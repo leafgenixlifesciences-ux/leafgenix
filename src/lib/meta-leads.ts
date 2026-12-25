@@ -99,8 +99,14 @@ const CONTACT_FIELDS = new Set([
   "full_name", "first_name", "last_name", "phone_number", "whatsapp_number", "city", "email",
 ]);
 
-/** Stores one lead (skipping it if already stored) and emails the admin. */
-export async function saveMetaLead(lead: MetaLead): Promise<"saved" | "duplicate"> {
+/**
+ * Stores one lead (skipping it if already stored) and emails the admin.
+ * Pass `notify: false` for back-fills, so old leads do not each send an alert.
+ */
+export async function saveMetaLead(
+  lead: MetaLead,
+  { notify = true }: { notify?: boolean } = {},
+): Promise<"saved" | "duplicate"> {
   if (!lead.id) throw new Error("Lead has no id");
   const admin = createAdminClient();
   const marker = metaMarker(lead.id);
@@ -151,6 +157,7 @@ export async function saveMetaLead(lead: MetaLead): Promise<"saved" | "duplicate
     .select("id")
     .single();
   if (error || !data) throw new Error(error?.message ?? "Lead was not saved");
+  if (!notify) return "saved";
 
   try {
     await sendMetaLeadEmail({

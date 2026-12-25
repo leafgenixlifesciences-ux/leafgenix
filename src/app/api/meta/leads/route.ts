@@ -82,7 +82,7 @@ export async function POST(request: Request) {
     const results = { saved: 0, duplicate: 0, failed: 0 };
     for (const lead of parsed.data.leads) {
       try {
-        results[await saveMetaLead(lead as MetaLead)] += 1;
+        results[await saveMetaLead(lead as MetaLead, { notify: false })] += 1;
       } catch (err) {
         results.failed += 1;
         console.error("[meta-leads] import failed", lead.id, err instanceof Error ? err.message : String(err));

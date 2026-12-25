@@ -479,3 +479,50 @@ export async function sendOrderStatusEmail(
     ),
   });
 }
+
+type MetaLeadEmailInput = {
+  id: string;
+  name: string;
+  phone: string | null;
+  city: string | null;
+  answers: { label: string; value: string }[];
+  campaign: string | null;
+  platform: string | null;
+  metaLeadId: string;
+  createdAt: string;
+};
+
+/** One email to the admin for every new Meta (Facebook / Instagram) lead. */
+export async function sendMetaLeadEmail(input: MetaLeadEmailInput): Promise<void> {
+  const digits = (input.phone ?? "").replace(/\D/g, "");
+  const whatsappUrl = digits ? `https://wa.me/${digits}` : null;
+  const rows = [
+    input.phone ? `<strong>WhatsApp:</strong> ${escapeHtml(input.phone)}` : null,
+    input.city ? `<strong>City:</strong> ${escapeHtml(input.city)}` : null,
+    ...input.answers.map((a) => `<strong>${escapeHtml(a.label)}:</strong> ${escapeHtml(a.value)}`),
+    input.campaign ? `<strong>Campaign:</strong> ${escapeHtml(input.campaign)}` : null,
+    input.platform ? `<strong>Platform:</strong> ${escapeHtml(input.platform)}` : null,
+    `<strong>Received:</strong> ${escapeHtml(
+      new Date(input.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+    )}`,
+  ].filter(Boolean);
+
+  const html = shell(
+    `<h1 style="margin:0 0 10px;font-size:26px;color:#005c2d">New Meta ad lead</h1>
+     <p style="margin:0 0 20px;color:#66756d">Someone filled the instant form on Facebook / Instagram.</p>
+     <div style="padding:18px;border-radius:14px;background:#f4f7f2;line-height:1.9">
+       <div style="font-size:18px;font-weight:700;margin-bottom:6px">${escapeHtml(input.name)}</div>
+       ${rows.join("<br>")}
+     </div>
+     ${whatsappUrl ? `<p style="margin:22px 0 0"><a href="${escapeHtml(whatsappUrl)}" style="display:inline-block;padding:13px 20px;border-radius:999px;background:#005c2d;color:#ffffff;text-decoration:none;font-weight:700">Reply on WhatsApp</a></p>` : ""}
+     <p style="margin:18px 0 0;font-size:13px;color:#66756d">This lead is also in the admin portal under Leads.</p>`,
+    `New Meta lead from ${input.name}`,
+  );
+
+  await sendEmail({
+    to: adminEmail(),
+    subject: `New Meta lead — ${input.name}${input.city ? ` (${input.city})` : ""}`,
+    html,
+    idempotencyKey: `meta-lead-admin/${input.metaLeadId}`,
+  });
+}
